@@ -28,7 +28,7 @@ DB_CONFIG = {
     "host": os.getenv("DB_HOST", "localhost"),
     "user": os.getenv("DB_USER"),
     "password": os.getenv("DB_PASSWORD"),
-    "database": os.getenv("FLASK_DB_NAME", "pilmico1db"),
+    "database": os.getenv("FLASK_DB_NAME", "gnpkdb"),
 }
 
 _missing = [k for k in ("DB_USER", "DB_PASSWORD") if not os.getenv(k)]
