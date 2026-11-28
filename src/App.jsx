@@ -2,12 +2,13 @@ import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./Layout";
 import Dashboard from "./Dashboard";
-import RoomStatus from "./RoomStatus";
+// import RoomStatus from "./RoomStatus"; // hidden for now
 import Trends from "./Trends";
 import Reports from "./Reports";
 import LiveView from "./LiveView";
 import AlertsPage from "./AlertsPage";
-import Forecasting from "./Forecasting";
+// import Forecasting from "./Forecasting"; // hidden for now
+import WaterLevel from "./WaterLevel";
 
 function App() {
   return (
@@ -18,9 +19,10 @@ function App() {
           <Route path="/trends" element={<Trends />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/liveview" element={<LiveView />} />
-          <Route path="/roomstatus" element={<RoomStatus />} />
+          <Route path="/waterlevel" element={<WaterLevel />} />
+          {/* <Route path="/roomstatus" element={<RoomStatus />} /> */}
           <Route path="/alerts" element={<AlertsPage />} />
-          <Route path="/forecasting" element={<Forecasting />} />
+          {/* <Route path="/forecasting" element={<Forecasting />} /> */}
         </Routes>
       </Layout>
     </BrowserRouter>

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { DoorOpen, DoorClosed, ThermometerSun } from "lucide-react";
 
 export default function RoomStatus() {
-  const API_BASE = import.meta.env.VITE_API_BASE_URL;
+  const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
   const [rows, setRows] = useState([]); // API rows
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

@@ -1,280 +1,106 @@
-import React, { useMemo, useState } from "react";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-} from "recharts";
+import React from "react";
+import PlanView from "./PlanView";
+import LevelChart from "./LevelChart";
+import { Waves, ArrowDownToLine, Clock, CheckCircle2, Bell } from "lucide-react";
+import { fmtLevel as fmt, alertEpisodes } from "./waterData";
+import { useResults, lastHours, timeLabel, dayLabel } from "./liveFeed";
 
-// Single overlay for ALL camera windows
-const OVERLAY_SRC = "/overlays/cam-overlay-1.jpg";
-
-// If you already have SelectBox in another file, keep using yours.
-// This one matches your existing CSS classes (pg-select, pg-select-btn, etc.)
-function SelectBox({ label, value, onChange, options = [], full = false }) {
+function Stat({ label, value, unit, note, icon, className = "" }) {
   return (
-    <div className={`pg-select ${full ? "full" : ""}`}>
-      <div className="pg-select-btn">
-        <span className="pg-select-label">{label}</span>
-        <span className="pg-select-value">{value}</span>
-        <span className="pg-select-caret">▼</span>
+    <div className={`db-stat ${className}`}>
+      <div className="db-stat-top">
+        <span className="db-stat-label">{label}</span>
+        <span className="db-stat-icon">{icon}</span>
       </div>
-      <select
-        className="pg-native-select"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
+      <div className="db-stat-value">
+        {value}
+        {unit && <span className="db-stat-unit"> {unit === "m MLLW" ? <>m<span className="m-hide"> MLLW</span></> : unit}</span>}
+      </div>
+      <div className="db-stat-note">{note}</div>
     </div>
-  );
-}
-
-// Small “gauge-like” icon (SVG)
-function GaugeIcon({ value = 0, min = 0, max = 200, level = "ok" }) {
-  const clamped = Math.max(min, Math.min(max, value));
-  const ratio = (clamped - min) / (max - min);
-  // rotate needle from -90deg to +90deg
-  const angle = -90 + ratio * 180;
-
-  return (
-    <div className={`gicon ${level}`}>
-      <svg className="gicon-svg" viewBox="0 0 64 44" aria-hidden="true">
-        <path className="gicon-arc-bg" d="M12 34a20 20 0 0 1 40 0" />
-        <path className="gicon-arc" d="M12 34a20 20 0 0 1 40 0" />
-        <g className="gicon-needle" style={{ transform: `rotate(${angle}deg)` }}>
-          <line className="gicon-needle-line" x1="32" y1="34" x2="48" y2="34" />
-        </g>
-        <circle className="gicon-center" cx="32" cy="34" r="2.2" />
-      </svg>
-    </div>
-  );
-}
-
-// simple alert icons
-function AlertIcon({ level }) {
-  if (level === "crit") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="currentColor" strokeWidth="2" />
-      </svg>
-    );
-  }
-  if (level === "info") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 10v6" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 7h.01" fill="none" stroke="currentColor" strokeWidth="3" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3l10 18H2L12 3z" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 9v5" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 17h.01" fill="none" stroke="currentColor" strokeWidth="3" />
-    </svg>
   );
 }
 
 export default function Dashboard() {
-  const [panel, setPanel] = useState("Panel A");
-  const [camera, setCamera] = useState("Camera 1");
-  const [reading, setReading] = useState("Voltage");
-
-  // Dummy readings table
-  const rows = useMemo(
-    () => [
-      { label: "Voltage Reading 1", unit: "V", values: [117.1, 117.2, 117.0, 117.1], max: 140 },
-      { label: "Voltage Reading 2", unit: "V", values: [118.5, 118.0, 118.3, 118.1], max: 140 },
-      { label: "Current Reading 1", unit: "A", values: [11.42, 11.01, 5.6, 13.17], max: 20 },
-    ],
-    []
-  );
-
-  // Trend chart: ONLY current/history
-  const trendData = useMemo(() => {
-    const pts = [];
-    const base = reading === "Voltage" ? 117.2 : reading === "Current" ? 11.2 : 60.0;
-
-    for (let i = -12; i <= 0; i++) {
-      const wiggle =
-        Math.sin((i + 12) / 2) * (reading === "Voltage" ? 0.35 : reading === "Current" ? 1.1 : 0.4);
-      const noise =
-        Math.cos((i + 12) / 3) * (reading === "Voltage" ? 0.12 : reading === "Current" ? 0.25 : 0.15);
-      const v = base + wiggle + noise;
-
-      pts.push({
-        t: i === 0 ? "Now" : `${i}h`,
-        value: Number(v.toFixed(2)),
-      });
-    }
-    return pts;
-  }, [reading]);
-
-  const alerts = useMemo(
-    () => [
-      { time: "Today 2:10 PM", text: "High Bus Current: 14.8A", count: 1, level: "warn" },
-      { time: "Yesterday 4:45 PM", text: "High Bus Current: 14.6A", count: 1, level: "warn" },
-      { time: "Apr 25, 1:30 PM", text: "High Bus Current: 15.8A", count: 1, level: "crit" },
-      { time: "Apr 23, 8:35 AM", text: "Bus Frequency Normal", count: 1, level: "info" },
-    ],
-    []
-  );
-
-  const gaugeLevel = (rowLabel, v, max) => {
-    const pct = v / max;
-    if (rowLabel.toLowerCase().includes("current")) {
-      if (pct > 0.95) return "crit";
-      if (pct > 0.8) return "warn";
-      return "ok";
-    }
-    if (pct > 0.9) return "warn";
-    return "ok";
-  };
+  const { week, last, latest } = useResults();
+  const half = lastHours(week, 12);
+  const low = half.reduce((a, b) => (b.v < a.v ? b : a));
+  const alert = alertEpisodes(lastHours(week, 24)).at(-1);
 
   return (
-    <div className="pg">
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">PowerGuard</h1>
+    <div className="pg db dash-page">
+      <div className="db-head">
+        <div>
+          <h1 className="dashboard-title">Dashboard</h1>
+          <p className="db-sub m-hide">Bay level as 5-minute averages, and station status.</p>
+        </div>
+        <span className="db-datum m-hide">DATUM · MLLW</span>
       </div>
 
-      {/* TOP ROW */}
-      <div className="pg-top">
-        {/* READINGS CARD */}
-        <section className="pg-card pg-readings">
-          <div className="pg-card-head">
-            <div className="pg-card-title">Readings</div>
-            <div className="pg-card-control">
-              <SelectBox
-                label="Panel Selection"
-                value={panel}
-                onChange={setPanel}
-                options={["Panel A", "Panel B", "Panel C"]}
-                full
-              />
+      <div className="db-stats">
+        <Stat className="m-wide" label="Iligan Bay" value={fmt(last.v)} unit="m MLLW" note={`5-min average · ${timeLabel(latest)}`} icon={<Waves size={16} />} />
+        <Stat className="m-wide" label="Lowest bay level" value={fmt(low.v)} unit="m MLLW" note={`Last 12 h · at ${timeLabel(low.ts)}`} icon={<ArrowDownToLine size={16} />} />
+        <Stat className="m-hide" label="Latest average" value={timeLabel(latest)} unit="PHT" note="Average of 60 readings" icon={<Clock size={16} />} />
+        <Stat className="m-hide" label="Station status" value="1 / 1" note="Bay station reporting" icon={<CheckCircle2 size={16} />} />
+      </div>
+
+      <div className="db-row">
+        <section className="db-card db-chart-card">
+          <div className="db-card-head">
+            <div>
+              <div className="db-card-title">Water level, last 12 hours</div>
+              <div className="db-card-sub m-hide">5-minute averages in metres relative to MLLW</div>
             </div>
+            <span className="db-chip m-hide">LAST 12 H</span>
           </div>
-
-          <div className="pg-readings-scroll">
-            <div className="pg-readings-head">
-              <div className="pg-col-reading">Reading</div>
-              <div className="pg-col-unit">Unit</div>
-              <div className="pg-col-head">Unit 1</div>
-              <div className="pg-col-head">Unit 2</div>
-              <div className="pg-col-head">Unit 3</div>
-              <div className="pg-col-head">Unit 4</div>
-            </div>
-
-            {rows.map((r) => (
-              <div className="pg-readings-row" key={r.label}>
-                <div className="pg-row-label">{r.label}</div>
-                <div className="pg-row-unit">{r.unit}</div>
-
-                {r.values.map((v, idx) => (
-                  <div className="pg-cell" key={idx}>
-                    <GaugeIcon value={v} max={r.max} level={gaugeLevel(r.label, v, r.max)} />
-                    <div className="pg-val">{v}</div>
-                  </div>
-                ))}
-              </div>
-            ))}
+          <div className="db-chart">
+            <LevelChart data={half} stepHours={2} id="dbFill" />
+          </div>
+          <div className="db-legend m-hide">
+            <span><i className="db-lg-line" /> Iligan Bay</span>
+            <span><i className="db-lg-dash" /> MLLW zero</span>
           </div>
         </section>
 
-        {/* CAMERA CARD */}
-        <section className="pg-card pg-camera">
-          <div className="pg-card-head pg-camera-head">
-            <div className="pg-card-title">Camera View</div>
-            <div className="pg-card-control">
-              <SelectBox
-                label="Camera Selection"
-                value={camera}
-                onChange={setCamera}
-                options={["Camera 1", "Camera 2", "Camera 3"]}
-                full
-              />
-            </div>
+        <section className="db-card db-station">
+          <div className="db-card-title">Station context</div>
+          <div className="db-card-sub m-hide">GNPK general plant layout</div>
+          <div className="db-map">
+            <span className="db-map-label">ILIGAN BAY</span>
+            <PlanView />
+            <span className="db-map-plan">PLAN VIEW</span>
           </div>
-
-          <div className="pg-camera-inner">
-            <div className="pg-camera-placeholder">
-              {/* Tag stays on top */}
-              <div className="pg-camera-tag">{camera}</div>
-
-              {/* Feed wrapper (fake feed now + overlay on top) */}
-              <div className="pg-camera-feedWrap">
-                <div className="pg-camera-fake" />
-                <div
-                  className="pg-camera-overlay"
-                  style={{ backgroundImage: `url("${OVERLAY_SRC}")` }}
-                />
-              </div>
-            </div>
-          </div>
+          <div className="db-kv"><span><b className="db-tag">S01</b> Iligan Bay</span><b className="db-pos">{fmt(last.v)} m</b></div>
+          <div className="db-kv m-hide"><span>Result interval</span><b className="db-pos">5 min</b></div>
         </section>
       </div>
 
-      {/* BOTTOM ROW */}
-      <div className="pg-bottom">
-        {/* TREND */}
-        <section className="pg-card pg-trend">
-          <div className="pg-card-head">
-            <div className="pg-card-title">Voltage, Current &amp; Frequency Trend</div>
-            <div className="pg-card-control">
-              <SelectBox
-                label="Reading Selection"
-                value={reading}
-                onChange={setReading}
-                options={["Voltage", "Current", "Frequency"]}
-                full
-              />
+      <div className="db-row db-row-b">
+        <section className="db-card">
+          <div className="db-card-title">Recent alert</div>
+          <div className="db-card-sub m-hide">Latest event in the past 24 hours</div>
+          {alert ? (
+            <div className="db-alert">
+              <span className="db-alert-icon"><Bell size={16} /></span>
+              <div>
+                <div className="db-alert-title">{alert.kind === "low" ? "Low" : "High"} bay level</div>
+                <div className="db-alert-sub">
+                  {dayLabel(alert.start.ts)} {timeLabel(alert.start.ts)}–{alert.end ? timeLabel(alert.end.ts) : "now"} ·{" "}
+                  {alert.kind === "low" ? "Lowest" : "Highest"} {fmt(alert.extreme.v)} m<span className="m-hide"> MLLW</span>
+                </div>
+              </div>
+              <span className={alert.end ? "db-resolved" : "db-resolved db-active"}>{alert.end ? "Resolved" : "Active"}</span>
             </div>
-          </div>
-
-          <div className="pg-chart">
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="t" />
-                <YAxis domain={["auto", "auto"]} />
-                <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="value" name={reading} strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          ) : (
+            <div className="db-empty">No alerts in the past 24 hours.</div>
+          )}
         </section>
 
-        {/* ALERTS */}
-        <section className="pg-card pg-alerts">
-          <div className="pg-section-title">ALERTS</div>
-
-          <div className="pg-alerts-list">
-            {alerts.map((a, idx) => (
-              <div key={idx} className={`pg-alert ${a.level}`}>
-                <div className="pg-alert-bar" />
-                <div className="pg-alert-icon">
-                  <AlertIcon level={a.level} />
-                </div>
-                <div className="pg-alert-meta">
-                  <div className="pg-alert-time">{a.time}</div>
-                  <div className="pg-alert-text">{a.text}</div>
-                </div>
-                <div className="pg-alert-count">{a.count}</div>
-              </div>
-            ))}
-          </div>
+        <section className="db-card m-hide">
+          <div className="db-card-title">Reference elevations</div>
+          <div className="db-kv db-kv-lg"><span>MLLW datum</span><b>0.000 m</b></div>
+          <div className="db-kv db-kv-lg"><span>Mean seawater level</span><b>+0.640 m</b></div>
+          <div className="db-card-sub">GNPK intake tower section drawing</div>
         </section>
       </div>
     </div>

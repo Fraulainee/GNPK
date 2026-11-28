@@ -212,7 +212,7 @@ const LegendHistoryFirst = ({ payload }) => {
   );
 
   return (
-    <div style={{ display: "flex", gap: 14, fontWeight: 900, fontSize: 12 }}>
+    <div style={{ display: "flex", gap: 14, fontWeight: 900, fontSize: 14 }}>
       {sorted.map((entry) => (
         <div key={entry.dataKey} style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span
