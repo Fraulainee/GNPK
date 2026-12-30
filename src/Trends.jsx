@@ -1,21 +1,26 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Waves, CalendarDays, ChevronDown } from "lucide-react";
 import LevelChart from "./LevelChart";
 import { fmtLevel } from "./waterData";
-import { useResults, lastHours, dayLabel, timeLabel } from "./liveFeed";
+import {
+  useResults, lastHours, hourlyMeans, dayLabel, timeLabel,
+} from "./liveFeed";
 
 const RANGES = [
   { hours: 6, label: "Last 6 hours", tick: 1 },
   { hours: 12, label: "Last 12 hours", tick: 2 },
   { hours: 24, label: "Last 24 hours", tick: 4 },
   { hours: 167, label: "Last 7 days", tick: 24 },
+  { hours: 720, label: "Last 30 days", tick: 120 },
 ];
 
 export default function Trends() {
-  const { week } = useResults();
+  const { week, all } = useResults();
   const [hours, setHours] = useState(12);
   const range = RANGES.find((r) => r.hours === hours);
-  const data = lastHours(week, hours);
+  const month = hours === 720;
+  const data = useMemo(() => lastHours(month ? all : week, hours), [month, all, week, hours]);
+  const chartData = useMemo(() => (month ? hourlyMeans(data) : data), [month, data]);
   const vals = data.map((d) => d.v);
   const lowest = Math.min(...vals);
   const highest = Math.max(...vals);
@@ -58,7 +63,7 @@ export default function Trends() {
         <div className="db-card-head">
           <div>
             <div className="db-card-title">Water level history</div>
-            <div className="db-card-sub m-hide">Iligan Bay water surface · 5-minute averages · m MLLW</div>
+            <div className="db-card-sub m-hide">Iligan Bay water surface · {month ? "hourly" : "5-minute"} averages · m MLLW</div>
           </div>
           <div className="db-legend trx-legend m-hide">
             <span><i className="db-lg-line" /> Iligan Bay</span>
@@ -67,19 +72,19 @@ export default function Trends() {
         </div>
 
         <div className="trx-chart">
-          <LevelChart data={data} stepHours={range.tick} id="trFill" />
+          <LevelChart data={chartData} stepHours={range.tick} id="trFill" name={month ? "Hourly average" : "5-min average"} />
         </div>
 
         <div className="trx-foot m-hide">
-          <span>{data.length.toLocaleString()} averages, each of 60 readings</span>
+          <span>{data.length.toLocaleString()} five-minute averages</span>
           <span>Timestamp (PHT)</span>
         </div>
       </section>
 
       <div className="trx-stats">
-        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span>Lowest<span className="m-hide"> level</span></span></div><div className="trx-stat-value">{fmtLevel(lowest)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div>
-        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span><span className="m-hide">Mean level</span><span className="m-only">Average</span></span></div><div className="trx-stat-value">{fmtLevel(mean)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div>
-        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span>Highest<span className="m-hide"> level</span></span></div><div className="trx-stat-value">{fmtLevel(highest)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div>
+        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span>Lowest<span className="m-hide"> level</span></span></div><div className="trx-stat-line"><div className="trx-stat-value">{fmtLevel(lowest)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div></div>
+        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span><span className="m-hide">Mean level</span><span className="m-only">Average</span></span></div><div className="trx-stat-line"><div className="trx-stat-value">{fmtLevel(mean)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div></div>
+        <div className="db-card trx-stat"><div className="trx-stat-label"><i /> <span>Highest<span className="m-hide"> level</span></span></div><div className="trx-stat-line"><div className="trx-stat-value">{fmtLevel(highest)}</div><div className="db-card-sub">m<span className="m-hide"> MLLW</span></div></div></div>
       </div>
     </div>
   );

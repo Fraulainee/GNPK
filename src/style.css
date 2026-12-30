@@ -2641,3 +2641,19 @@ body{
   50%{ opacity:.35; box-shadow:0 0 0 7px rgba(225,29,29,0); }
 }
 @media (prefers-reduced-motion: reduce){ .lvx-rec i{ animation:none; } }
+
+/* Water level: latest reading beside the 5-minute average */
+.wlx-pair{ grid-template-columns:1fr 1fr; }
+.wlx-history{ margin-bottom:14px; }
+@media (max-width:700px){ .wlx-pair{ grid-template-columns:1fr; } }
+
+.wlx-prog{ margin:14px 0 4px; }
+.wlx-prog-top{ display:flex; justify-content:space-between; font-size:14px; color:#5f6f6a; margin-bottom:6px; }
+.wlx-prog-top b{ color:#12332f; font-variant-numeric:tabular-nums; }
+.wlx-prog-bar{ height:8px; border-radius:999px; background:var(--teal-100); overflow:hidden; }
+.wlx-prog-bar i{ display:block; height:100%; background:var(--teal-600); border-radius:999px; transition:width .4s; }
+
+.lvx-hero-line, .trx-stat-line{ display:flex; align-items:baseline; gap:8px; flex-wrap:nowrap; }
+.lvx-hero-line .lvx-hero-unit, .trx-stat-line .db-card-sub{ margin-top:0; white-space:nowrap; }
+.lvx-hero-line .lvx-hero-value{ margin-top:10px; }
+@media (max-width:760px){ .lvx-hero-line{ justify-content:center; } }
