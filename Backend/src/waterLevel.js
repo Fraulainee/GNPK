@@ -6,10 +6,14 @@ const path = require("path");
 const readline = require("readline");
 const { spawn, execFileSync } = require("child_process");
 const express = require("express");
+const db = require("./db");
 
 const SLOT_MS = 5 * 60 * 1000;
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const RETRY_MS = 5000;
+const SAVE_MS = 5000;
+const BATCH = 1000;
+const PHT_MS = 8 * 60 * 60 * 1000;
 const FILE = process.env.WATER_LOG || path.join(__dirname, "..", "data", "water-level.jsonl");
 
 // The by-id name stays the same when /dev/ttyACM numbers change
@@ -37,23 +41,46 @@ function parseLine(line) {
 
 let readings = []; // { ts, cm }, oldest first; ts = time received
 let connected = false;
+let unsaved = []; // not yet confirmed in MySQL
+let dbError = null;
 
 function load() {
   if (!fs.existsSync(FILE)) return;
-  const since = Date.now() - KEEP_MS;
-  readings = fs.readFileSync(FILE, "utf8").split("\n").flatMap((l) => {
+  const all = fs.readFileSync(FILE, "utf8").split("\n").flatMap((l) => {
     try {
-      const r = JSON.parse(l);
-      return r.ts >= since ? [r] : [];
+      return [JSON.parse(l)];
     } catch {
       return [];
     }
   });
+  unsaved = all.slice(); // rows MySQL already has are skipped on insert
+  const since = Date.now() - KEEP_MS;
+  readings = all.filter((r) => r.ts >= since);
+}
+
+// Copies readings into MySQL. While it is down they wait here, and the log file
+// brings them back after a restart, so none are lost.
+async function save() {
+  try {
+    while (unsaved.length) {
+      const batch = unsaved.slice(0, BATCH);
+      const rows = batch.map((r) => [r.ts, new Date(r.ts + PHT_MS).toISOString().slice(0, 23).replace("T", " "), r.cm]);
+      await db.query("INSERT IGNORE INTO water_level (ts_ms, recorded_at, cm) VALUES ?", [rows]);
+      unsaved.splice(0, batch.length);
+    }
+    if (dbError) console.log("Water level database: saving again");
+    dbError = null;
+  } catch (err) {
+    if (err.message !== dbError) console.error("Water level database:", err.message);
+    dbError = err.message;
+  }
+  setTimeout(save, SAVE_MS);
 }
 
 function add(cm) {
   const r = { ts: Date.now(), cm };
   readings.push(r);
+  unsaved.push(r);
   while (readings[0].ts < r.ts - KEEP_MS) readings.shift();
   fs.appendFile(FILE, JSON.stringify(r) + "\n", (err) => err && console.error("Water log:", err.message));
 }
@@ -114,6 +141,7 @@ router.get("/", (req, res) => {
 function start() {
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   load();
+  save();
   listen();
 }
 
