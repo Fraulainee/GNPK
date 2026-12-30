@@ -19,3 +19,13 @@ SELECT DATE_ADD('1970-01-01 08:00:00', INTERVAL CEIL(ts_ms / 300000) * 300 SECON
 FROM water_level
 WHERE cm IS NOT NULL
 GROUP BY slot_end;
+
+-- One row per unit, read by the Room Status page. Door values are 'open' or 'closed'.
+CREATE TABLE IF NOT EXISTS room_status (
+  idroom_status            INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  room_status_unit         INT          NOT NULL,
+  battery_room_temperature DECIMAL(5,2) NULL,
+  battery_room_door_status VARCHAR(10)  NULL,
+  ups_room_temperature     DECIMAL(5,2) NULL,
+  ups_room_door_status     VARCHAR(10)  NULL
+);

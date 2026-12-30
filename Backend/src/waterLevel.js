@@ -6,6 +6,7 @@ const path = require("path");
 const readline = require("readline");
 const { spawn, execFileSync } = require("child_process");
 const express = require("express");
+const { SerialPort } = require("serialport");
 const db = require("./db");
 
 const SLOT_MS = 5 * 60 * 1000;
@@ -85,7 +86,58 @@ function add(cm) {
   fs.appendFile(FILE, JSON.stringify(r) + "\n", (err) => err && console.error("Water log:", err.message));
 }
 
+function receive(input, port) {
+  connected = true;
+  console.log(`Water level receiver: listening on ${port}`);
+  readline.createInterface({ input }).on("line", (line) => {
+    const cm = parseLine(line);
+    if (cm !== undefined) add(cm);
+  });
+}
+
+// The Uno's USB ids (Arduino vendor, not one of the Mega's product ids)
+async function findComPort() {
+  if (process.env.WATER_PORT) return process.env.WATER_PORT;
+  const uno = (await SerialPort.list()).find(
+    (p) => /^(2341|2a03)$/i.test(p.vendorId) && !/^(0010|0042)$/.test(p.productId)
+  );
+  return uno ? uno.path : null;
+}
+
+// Windows has no stty or /dev, so the COM port is opened with the serialport package
+let lastError = null;
+async function listenWindows() {
+  const retry = () => setTimeout(listenWindows, RETRY_MS);
+  const fail = (err) => {
+    // said once, not on every retry
+    if (err.message !== lastError) console.error("Water level receiver:", err.message);
+    lastError = err.message;
+  };
+  try {
+    const port = await findComPort();
+    if (!port) return retry();
+    const serial = new SerialPort({ path: port, baudRate: 115200, autoOpen: false });
+    serial.on("error", fail);
+    serial.open((err) => {
+      if (err) {
+        fail(err); // e.g. "Access denied" while the Serial Monitor has the port
+        return retry();
+      }
+      lastError = null;
+      serial.on("close", () => {
+        connected = false;
+        retry();
+      });
+      receive(serial, port);
+    });
+  } catch (err) {
+    fail(err);
+    retry();
+  }
+}
+
 function listen() {
+  if (process.platform === "win32") return listenWindows();
   const port = findPort();
   const retry = () => setTimeout(listen, RETRY_MS);
   if (!port || !fs.existsSync(port)) return retry();
@@ -96,12 +148,7 @@ function listen() {
     return retry();
   }
   const cat = spawn("cat", [port]);
-  connected = true;
-  console.log(`Water level receiver: listening on ${port}`);
-  readline.createInterface({ input: cat.stdout }).on("line", (line) => {
-    const cm = parseLine(line);
-    if (cm !== undefined) add(cm);
-  });
+  receive(cat.stdout, port);
   cat.on("close", () => {
     connected = false;
     retry();
