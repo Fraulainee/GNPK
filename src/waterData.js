@@ -4,6 +4,9 @@ export const SENSOR_ELEV = 3.6; // surveyed sensor face elevation
 export const LOW_LIMIT = -0.1;  // low-level alert limit
 export const HIGH_LIMIT = 1.65; // high-level alert limit
 
+// Sensor distance (cm) -> water surface elevation (m MLLW)
+export const levelOf = (cm) => +(SENSOR_ELEV - cm / 100).toFixed(3);
+
 export const fmtLevel = (n, signed = true) =>
   `${n < 0 ? "−" : signed ? "+" : ""}${Math.abs(n).toFixed(2)}`;
 

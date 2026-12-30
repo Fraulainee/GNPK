@@ -24,14 +24,14 @@ export default function Layout({ children }) {
         <header className="topbar">
           <span className="topbar-crumb m-hide">GNPK / COOLING WATER SYSTEM</span>
           <div className="topbar-right">
-            <span className="topbar-pill">SAMPLE DATA</span>
+            <span className="topbar-pill">SENSOR DATA</span>
             <span className="topbar-date">{date} · {time}</span>
           </div>
         </header>
         <main className="main">{children}</main>
         <footer className="app-footer m-hide">
           <span>GNPK Seawater Level Monitoring</span>
-          <span>ILLUSTRATIVE SCREEN · PHT (UTC+8)</span>
+          <span>PHT (UTC+8)</span>
         </footer>
       </div>
     </div>

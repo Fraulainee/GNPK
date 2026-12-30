@@ -35,7 +35,7 @@ export default function AlertsPage() {
       <div className="db-head">
         <div>
           <h1 className="dashboard-title">Alerts</h1>
-          <p className="db-sub m-hide">Review bay level events and the limits used in this example.</p>
+          <p className="db-sub m-hide">Review bay level events and alert limits.</p>
         </div>
         <span className="db-datum m-hide">SAMPLE RULES</span>
       </div>

@@ -9,22 +9,25 @@ import LiveView from "./LiveView";
 import AlertsPage from "./AlertsPage";
 // import Forecasting from "./Forecasting"; // hidden for now
 import WaterLevel from "./WaterLevel";
+import { LiveData, NeedsAverages } from "./LiveData";
 
 function App() {
   return (
     <BrowserRouter>
+      <LiveData>
       <Layout>
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/trends" element={<Trends />} />
-          <Route path="/reports" element={<Reports />} />
+          <Route path="/" element={<NeedsAverages><Dashboard /></NeedsAverages>} />
+          <Route path="/trends" element={<NeedsAverages><Trends /></NeedsAverages>} />
+          <Route path="/reports" element={<NeedsAverages><Reports /></NeedsAverages>} />
           <Route path="/liveview" element={<LiveView />} />
           <Route path="/waterlevel" element={<WaterLevel />} />
           {/* <Route path="/roomstatus" element={<RoomStatus />} /> */}
-          <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/alerts" element={<NeedsAverages><AlertsPage /></NeedsAverages>} />
           {/* <Route path="/forecasting" element={<Forecasting />} /> */}
         </Routes>
       </Layout>
+      </LiveData>
     </BrowserRouter>
   );
 }

@@ -6,7 +6,7 @@ import { fmtLevel } from "./waterData";
 import { timeLabel, dayLabel, hourTicks } from "./liveFeed";
 
 // Area chart of 5-minute averages: data = [{ ts, v }]
-export default function LevelChart({ data, stepHours, id }) {
+export default function LevelChart({ data, stepHours, id, name = "5-min average" }) {
   const days = stepHours >= 24;
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -24,15 +24,15 @@ export default function LevelChart({ data, stepHours, id }) {
           tick={{ fontSize: 13, fill: "#64748b" }} tickLine={false} axisLine={false}
         />
         <YAxis
-          domain={[-0.5, 1.25]} ticks={[-0.5, 0, 0.5, 1]} tickFormatter={(v) => fmtLevel(v)}
+          domain={["auto", "auto"]} tickFormatter={(v) => fmtLevel(v)}
           tick={{ fontSize: 13, fill: "#64748b" }} tickLine={false} axisLine={false}
         />
         <Tooltip
           labelFormatter={(ts) => `${dayLabel(ts)} · ${timeLabel(ts)} PHT`}
-          formatter={(v) => [`${fmtLevel(v)} m`, "5-min average"]}
+          formatter={(v) => [`${fmtLevel(v)} m`, name]}
         />
         <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" />
-        <Area isAnimationActive={false} type="monotone" dataKey="v" stroke="#0f766e" strokeWidth={2.5} fill={`url(#${id})`} dot={false} activeDot={{ r: 4 }} />
+        <Area isAnimationActive={false} type="monotone" dataKey="v" stroke="#0f766e" strokeWidth={2.5} fill={`url(#${id})`} dot={data.length < 2} activeDot={{ r: 4 }} />
       </AreaChart>
     </ResponsiveContainer>
   );

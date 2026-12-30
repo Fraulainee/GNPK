@@ -3,7 +3,7 @@ import PlanView from "./PlanView";
 import LevelChart from "./LevelChart";
 import { Waves, ArrowDownToLine, Clock, CheckCircle2, Bell } from "lucide-react";
 import { fmtLevel as fmt, alertEpisodes } from "./waterData";
-import { useResults, lastHours, timeLabel, dayLabel } from "./liveFeed";
+import { useResults, useLiveReading, lastHours, timeLabel, dayLabel } from "./liveFeed";
 
 function Stat({ label, value, unit, note, icon, className = "" }) {
   return (
@@ -23,6 +23,7 @@ function Stat({ label, value, unit, note, icon, className = "" }) {
 
 export default function Dashboard() {
   const { week, last, latest } = useResults();
+  const { stale } = useLiveReading();
   const half = lastHours(week, 12);
   const low = half.reduce((a, b) => (b.v < a.v ? b : a));
   const alert = alertEpisodes(lastHours(week, 24)).at(-1);
@@ -38,10 +39,10 @@ export default function Dashboard() {
       </div>
 
       <div className="db-stats">
-        <Stat className="m-wide" label="Iligan Bay" value={fmt(last.v)} unit="m MLLW" note={`5-min average · ${timeLabel(latest)}`} icon={<Waves size={16} />} />
+        <Stat className="m-wide" label="Iligan Bay" value={fmt(last.v)} unit="m MLLW" note={`5-min average · ${dayLabel(latest)} ${timeLabel(latest)}`} icon={<Waves size={16} />} />
         <Stat className="m-wide" label="Lowest bay level" value={fmt(low.v)} unit="m MLLW" note={`Last 12 h · at ${timeLabel(low.ts)}`} icon={<ArrowDownToLine size={16} />} />
-        <Stat className="m-hide" label="Latest average" value={timeLabel(latest)} unit="PHT" note="Average of 60 readings" icon={<Clock size={16} />} />
-        <Stat className="m-hide" label="Station status" value="1 / 1" note="Bay station reporting" icon={<CheckCircle2 size={16} />} />
+        <Stat className="m-hide" label="Latest average" value={timeLabel(latest)} unit="PHT" note={`Average of ${last.n} readings`} icon={<Clock size={16} />} />
+        <Stat className="m-hide" label="Station status" value={stale ? "0 / 1" : "1 / 1"} note={stale ? "No recent message" : "Bay station reporting"} icon={<CheckCircle2 size={16} />} />
       </div>
 
       <div className="db-row">

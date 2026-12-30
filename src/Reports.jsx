@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { Download, FileText, CalendarDays, MapPin, Waves, ChevronDown } from "lucide-react";
 import { fmtLevel, SENSOR_ELEV } from "./waterData";
-import { useResults, dayStart, dayLabel, timeLabel, dateKey, RAW_PER_AVG } from "./liveFeed";
+import { useResults, dayStart, dayLabel, timeLabel, dateKey } from "./liveFeed";
 
 // CSV: quote fields that contain commas, quotes or newlines
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -42,7 +42,7 @@ export default function Reports() {
   const downloadCsv = () => {
     const lines = [
       ["timestamp_pht", "station_id", "level_m_mllw", "air_gap_m", "readings_averaged", "status"],
-      ...range.map((p) => [`${dateKey(p.ts)} ${timeLabel(p.ts)}`, "S01", p.v.toFixed(2), p.gap.toFixed(2), RAW_PER_AVG, "Valid"]),
+      ...range.map((p) => [`${dateKey(p.ts)} ${timeLabel(p.ts)}`, "S01", p.v.toFixed(2), p.gap.toFixed(2), p.n, "Valid"]),
     ].map((r) => r.map(csvCell).join(","));
     // BOM so Excel opens it as UTF-8; CRLF line endings
     const blob = new Blob(["\ufeff" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
@@ -59,9 +59,8 @@ export default function Reports() {
     [
       `Period: ${title}`,
       "Station: S01 · Iligan Bay · Datum MLLW",
-      `Results: ${range.length} five-minute averages (60 readings each)`,
+      `Results: ${range.length} five-minute averages`,
       `Lowest: ${fmtLevel(Math.min(...vals))} m   Mean: ${fmtLevel(mean)} m   Highest: ${fmtLevel(Math.max(...vals))} m`,
-      "Sample data — illustrative only.",
     ].forEach((l, i) => doc.text(l, 14, 32 + i * 8));
     doc.save("GNPK_Bay_Summary.pdf");
   };
@@ -115,7 +114,7 @@ export default function Reports() {
 
         <section className="db-card m-hide">
           <div className="db-card-title">CSV report preview</div>
-          <div className="db-card-sub">Example rows from the water level report</div>
+          <div className="db-card-sub">Newest rows of the selected period</div>
 
           <div className="rpx-sheet">
             <div className="rpx-sheet-head">
@@ -124,7 +123,7 @@ export default function Reports() {
                 <div className="rpx-file">GNPK_Bay_Readings.csv</div>
                 <small>GNPower Kauswagan Power Station</small>
               </div>
-              <span className="rpx-chip">SAMPLE DATA</span>
+              <span className="rpx-chip">SENSOR DATA</span>
             </div>
             <div className="rpx-meta">
               <div><div className="lvx-field-label">REPORTING PERIOD</div><b>{title}</b></div>
@@ -140,7 +139,7 @@ export default function Reports() {
             </div>
             <div className="alx-box rpx-contents">
               <b>Report contents</b>
-              <div>Each row is one 5-minute average of 60 bay logger readings.</div>
+              <div>Each row is one 5-minute average of the bay logger readings.</div>
               <small>The selected period is exported as a CSV file (.csv), which opens in Excel.</small>
             </div>
             <div className="rpx-foot"><span>Time zone PHT (UTC+8)</span><b>{preview.length} of {range.length.toLocaleString()} rows</b></div>
