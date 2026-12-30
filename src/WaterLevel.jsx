@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import LevelChart from "./LevelChart";
 import { fmtLevel, statusOf, levelOf as level, LOW_LIMIT, HIGH_LIMIT } from "./waterData";
-import { useFeed, timeLabel, dayLabel, DAY_MS, STEP_MS as SLOT_MS, STALE_MS } from "./liveFeed";
+import { useFeed, timeLabel, dayLabel, DAY_MS, dayStart, STEP_MS as SLOT_MS, STALE_MS } from "./liveFeed";
 
 /* ---------------------------------------------------------
    REAL DATA from the sensor: Mega -> LoRa -> Uno -> Backend
@@ -18,28 +18,119 @@ const age = (ms) =>
 // Philippine time with seconds
 const clock = (ts) => new Date(ts).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila" });
 
-// Every reading since the last 5-minute mark; starts again after each average
-function LiveMonitor({ readings, now }) {
-  const end = Math.floor(now / SLOT_MS) * SLOT_MS + SLOT_MS;
-  const left = Math.max(0, Math.round((end - now) / 1000));
-  const good = readings.filter((r) => r.cm !== null);
-  const points = good.map((r) => ({ ts: r.ts, v: +level(r.cm).toFixed(3) }));
+const GAP_MS = 2 * 60 * 1000; // a longer silence breaks the line
+const PX_PER_MIN = 96; // 8 px between 5-second readings, so each circle shows
+const TICK_MS = 60 * 1000;
+const AXIS_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
+const MARGIN = { top: 8, right: 0, left: 0, bottom: 0 };
+const TICK_STYLE = { fontSize: 13, fill: "#64748b" };
+const TILE_MS = 10 * TICK_MS; // the graph is drawn in 10-minute tiles
+const TILE_PX = 10 * PX_PER_MIN;
+const GRAPH_H = 306; // .wlx-daygraph height less the scrollbar
+
+// Round level ticks, shared by the fixed axis and the scrolling graph
+function levelTicks(values) {
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 0;
+  const step = AXIS_STEPS.find((s) => (max - min) / s <= 4) ?? 2;
+  const low = Math.floor(min / step - 0.5);
+  const high = Math.ceil(max / step + 0.5);
+  return Array.from({ length: high - low + 1 }, (_, i) => +((low + i) * step).toFixed(2));
+}
+
+// The graph keeps growing through the Philippine day, scrolls sideways and starts
+// again at midnight; the list holds the readings since the last 5-minute mark
+function LiveMonitor({ today, readings, now }) {
+  const from = dayStart(now);
+  const points = [];
+  for (const r of [...today, ...readings]) {
+    if (r.cm === null || r.ts < from) continue;
+    const prev = points[points.length - 1];
+    if (prev && r.ts - prev.ts > GAP_MS) points.push({ ts: prev.ts + 1, v: null });
+    points.push({ ts: r.ts, v: +level(r.cm).toFixed(3) });
+  }
+
+  const yTicks = levelTicks(points.filter((p) => p.v !== null).map((p) => p.v));
+  const yDomain = [yTicks[0], yTicks[yTicks.length - 1]];
+
+  const box = useRef(null);
+  const [view, setView] = useState({ first: 0, last: 2, width: 960 }); // tiles to draw, box width
+  const measure = () => {
+    const el = box.current;
+    if (!el) return;
+    const width = el.clientWidth || 960;
+    const first = Math.max(0, Math.floor((el.scrollLeft - width) / TILE_PX));
+    const last = Math.floor((el.scrollLeft + 2 * width) / TILE_PX);
+    // same object unless something changed, so scrolling rarely redraws
+    setView((v) => (v.first === first && v.last === last && v.width === width ? v : { first, last, width }));
+  };
+
+  // One minute of room each side; never narrower than the box
+  const start = Math.floor((points[0]?.ts ?? now) / TICK_MS) * TICK_MS - TICK_MS;
+  const end = Math.max(Math.ceil(now / TICK_MS) * TICK_MS + TICK_MS, start + (view.width / PX_PER_MIN) * TICK_MS);
+  const toPx = (ts) => ((ts - start) / 60000) * PX_PER_MIN;
+
+  // A day is too wide to draw at once: only the tiles on and next to the screen.
+  // A tile stays where it is, so nothing shifts while scrolling.
+  const tiles = [];
+  for (let i = view.first; i <= view.last && i * TILE_PX < toPx(end); i++) {
+    const t0 = start + i * TILE_MS;
+    tiles.push({
+      i,
+      domain: [t0, t0 + TILE_MS],
+      ticks: Array.from({ length: 11 }, (_, k) => t0 + k * TICK_MS),
+      data: points.filter((p) => p.ts >= t0 - GAP_MS && p.ts <= t0 + TILE_MS + GAP_MS),
+    });
+  }
+
+  // Stay on the newest reading unless the user has scrolled back
+  const follow = useRef(true);
+  const lastTs = points[points.length - 1]?.ts;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !follow.current) return;
+    // wait a frame so the graph has its new width
+    const frame = requestAnimationFrame(() => {
+      el.scrollLeft = el.scrollWidth;
+      measure();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [lastTs, end]);
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    follow.current = el.scrollWidth - el.clientWidth - el.scrollLeft < 40;
+    measure();
+  };
+
   return (
     <section className="db-card wlx-history">
       <div className="db-card-title">Live monitor</div>
-      <div className="db-card-sub">
-        {good.length} reading{good.length === 1 ? "" : "s"} so far · average at {timeLabel(end)} PHT, in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-      </div>
-      <div className="db-chart">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={points} margin={{ top: 8, right: 18, left: -8, bottom: 0 }}>
-            <CartesianGrid stroke="#e3ece8" />
-            <XAxis dataKey="ts" type="number" domain={[end - SLOT_MS, end]} ticks={[0, 1, 2, 3, 4, 5].map((i) => end - SLOT_MS + i * 60000)} tickFormatter={timeLabel} tick={{ fontSize: 13, fill: "#64748b" }} tickLine={false} axisLine={false} />
-            <YAxis domain={["auto", "auto"]} tickFormatter={(v) => fmtLevel(v)} tick={{ fontSize: 13, fill: "#64748b" }} tickLine={false} axisLine={false} />
-            <Tooltip labelFormatter={(ts) => `${clock(ts)} PHT`} formatter={(v) => [`${fmtLevel(v)} m`, "Reading"]} />
-            <Line isAnimationActive={false} dataKey="v" stroke="#0f766e" strokeWidth={2} dot={{ r: 2 }} />
-          </LineChart>
-        </ResponsiveContainer>
+      <div className="db-card-sub">Today, {dayLabel(now)} (PHT) · scroll sideways for earlier times</div>
+      <div className="wlx-daygraph">
+        <div className="wlx-daygraph-axis" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={yDomain.map((v) => ({ v }))} margin={MARGIN}>
+              <XAxis tick={false} tickLine={false} axisLine={false} />
+              <YAxis width={52} domain={yDomain} ticks={yTicks} interval={0} tickFormatter={(v) => fmtLevel(v)} tick={TICK_STYLE} tickLine={false} axisLine={false} />
+              <Line isAnimationActive={false} dataKey="v" stroke="none" dot={false} activeDot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="wlx-daygraph-scroll" ref={box} onScroll={onScroll} tabIndex={0} role="region" aria-label="Live graph, scrolls sideways">
+          <div style={{ width: toPx(end), height: GRAPH_H, position: "relative", overflow: "hidden" }}>
+            {tiles.map((t) => (
+              <div key={t.i} style={{ position: "absolute", top: 0, left: t.i * TILE_PX }}>
+                <LineChart width={TILE_PX} height={GRAPH_H} data={t.data} margin={MARGIN}>
+                  <CartesianGrid stroke="#e3ece8" />
+                  <XAxis dataKey="ts" type="number" domain={t.domain} allowDataOverflow interval={0} ticks={t.ticks} tickFormatter={timeLabel} tick={TICK_STYLE} tickLine={false} axisLine={false} />
+                  <YAxis hide domain={yDomain} ticks={yTicks} />
+                  <Tooltip isAnimationActive={false} labelFormatter={(ts) => `${clock(ts)} PHT`} formatter={(v) => [`${fmtLevel(v)} m`, "Reading"]} />
+                  <Line isAnimationActive={false} dataKey="v" stroke="#0f766e" strokeWidth={1.5} dot={{ r: 3, fill: "#fff", strokeWidth: 1.5 }} />
+                </LineChart>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
       <div className="wlx-scroll" tabIndex={0} role="region" aria-label="Live readings">
         <div className="wlx-tr wlx-th"><span>TIME (PHT)</span><span>LEVEL (M MLLW)</span><span>DISTANCE</span></div>
@@ -136,7 +227,7 @@ export default function WaterLevel() {
         />
       </div>
 
-      {data && <LiveMonitor readings={data.current ?? []} now={data.now} />}
+      {data && <LiveMonitor today={data.today} readings={data.current ?? []} now={data.now} />}
 
       <section className="db-card wlx-history">
         <div className="db-card-title">Last 24 hours</div>

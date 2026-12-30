@@ -122,8 +122,15 @@ function averages(now) {
   return [...slots].map(([ts, s]) => ({ ts, cm: +(s.sum / s.n).toFixed(1), n: s.n }));
 }
 
+// Every reading since Philippine midnight, for the live monitor's day graph
+function today(now, until) {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const midnight = Math.floor((now + PHT_MS) / DAY_MS) * DAY_MS - PHT_MS;
+  return readings.filter((r) => r.cm !== null && r.ts >= midnight && r.ts <= until);
+}
+
 const router = express.Router();
-// ?have=<slot> skips the averages when the page already has them
+// ?have=<slot> skips the averages and today's graph when the page already has them
 router.get("/", (req, res) => {
   const now = Date.now();
   res.setHeader("Cache-Control", "no-store");
@@ -134,7 +141,7 @@ router.get("/", (req, res) => {
     latest: readings[readings.length - 1] ?? null,
     current: readings.slice(readings.findLastIndex((r) => r.ts <= slotStart) + 1), // not yet averaged
     slot: slotStart,
-    ...(Number(req.query.have) === slotStart ? {} : { averages: averages(now) }),
+    ...(Number(req.query.have) === slotStart ? {} : { averages: averages(now), today: today(now, slotStart) }),
   });
 });
 

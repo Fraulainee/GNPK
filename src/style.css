@@ -2645,6 +2645,12 @@ body{
 /* Water level: latest reading beside the 5-minute average */
 .wlx-pair{ grid-template-columns:1fr 1fr; }
 .wlx-history{ margin-bottom:14px; }
+.wlx-daygraph{ display:flex; height:320px; margin-top:12px; }
+.wlx-daygraph-axis{ flex:0 0 52px; padding-bottom:14px; } /* room the scrollbar takes beside it */
+.wlx-daygraph-scroll{ flex:1; min-width:0; overflow-x:scroll; overflow-y:hidden; padding-bottom:4px; }
+.wlx-daygraph-scroll::-webkit-scrollbar{ height:10px; }
+.wlx-daygraph-scroll::-webkit-scrollbar-track{ background:#eef4f1; border-radius:5px; }
+.wlx-daygraph-scroll::-webkit-scrollbar-thumb{ background:#9db8b0; border-radius:5px; }
 @media (max-width:700px){ .wlx-pair{ grid-template-columns:1fr; } }
 
 .wlx-prog{ margin:14px 0 4px; }

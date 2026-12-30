@@ -11,6 +11,7 @@ export function LiveData({ children }) {
     let stopped = false;
     let have = 0; // slot whose averages we already hold
     let averages = [];
+    let today = [];
     const poll = async () => {
       try {
         const res = await fetch(`/api/water-level?have=${have}`);
@@ -18,9 +19,10 @@ export function LiveData({ children }) {
         const data = await res.json();
         if (data.averages) {
           averages = data.averages;
+          today = data.today ?? [];
           have = data.slot;
         }
-        if (!stopped) setState({ data: { ...data, averages }, error: false });
+        if (!stopped) setState({ data: { ...data, averages, today }, error: false });
       } catch {
         if (!stopped) setState((s) => ({ ...s, error: true }));
       }
